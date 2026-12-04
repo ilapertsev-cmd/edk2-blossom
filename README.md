@@ -77,3 +77,29 @@ This should make a boot-uefi.img to be flashed/booted via fastboot.
 ### Feedback:<br>
 EMAIL: [emilermekov@national.shitposting.agency](mailto:emilermekov@national.shitposting.agency)<br>
 [Telegram](https://t.me/thiscoolworld)<br>
+
+
+
+## Some useful info
+
+Panels:<br>
+
+|TDDI|Panel|
+|--------------|--------------|
+|FT8006S rev. AB/AC|BOE + Helitai|
+|ICNL9911C|BOE + Tianma/XinLi|
+|NT36525B|BOE + Tianma/XinLi|
+|ILI9882N|XinLi|
+
+
+Address list:
+|Name|Address|
+|--------|----------|
+|WDT|0x10007000|
+|MSDC0|0x11230000|
+|MSDC1|0x11240000|
+|GPIO|0x10005000|
+|UART0|0x11002000|
+|FB|0x7EC50000|
+|GICD|0x0C000000|
+|GICR|0x0C100000|
