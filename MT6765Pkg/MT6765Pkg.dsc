@@ -243,6 +243,7 @@
   MdeModulePkg/Universal/Disk/PartitionDxe/PartitionDxe.inf
   MdeModulePkg/Universal/Disk/UnicodeCollation/EnglishDxe/EnglishDxe.inf
   FatPkg/EnhancedFatDxe/Fat.inf
+  MT6765Pkg/Drivers/NtfsDxe/Ntfs.inf
 
   #
   # ACPI Support

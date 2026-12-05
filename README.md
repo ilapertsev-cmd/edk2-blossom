@@ -72,7 +72,9 @@ This should make a boot-uefi.img to be flashed/booted via fastboot.
 # Credits
 [edk2-exynos7885](https://github.com/sonic011gamer/edk2-exynos7885/) - edk2-mt6765 <br>
 [edk2-mt6765](https://github.com/xiaomi-blossom-dev/edk2-mt6765) - forked <br>
-[edk2-mtk](https://github.com/linux-mediatek/edk2-mtk) - idea source, WDT turn off code
+[edk2-mtk](https://github.com/linux-mediatek/edk2-mtk) - idea source, WDT turn off code<br>
+[vector-edk](https://github.com/hackedteam/vector-edk) - NtfsDxe base
+
 
 ### Feedback:<br>
 EMAIL: [emilermekov@national.shitposting.agency](mailto:emilermekov@national.shitposting.agency)<br>
