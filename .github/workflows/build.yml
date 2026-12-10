@@ -1,0 +1,70 @@
+name: Build boot-uefi.img
+
+on:
+  push:
+    branches: [ master ]
+  pull_request:
+    branches: [ master ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    # ubuntu-latest is 24.04 with Python 3.12; EDK2 stable202302 BaseTools
+    # still needs Python <= 3.11, so setup-python pins 3.11 for the build.
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential \
+            gcc-aarch64-linux-gnu \
+            binutils-aarch64-linux-gnu \
+            acpica-tools \
+            uuid-dev \
+            mkbootimg \
+            python3-setuptools
+
+      - name: Fetch EDK2 and edk2-platforms
+        run: |
+          git clone --depth 1 --recursive --shallow-submodules \
+            -b edk2-stable202302 https://github.com/tianocore/edk2.git edk2
+          git clone --depth 1 https://github.com/tianocore/edk2-platforms.git edk2-platforms
+
+      - name: Build BaseTools
+        run: |
+          chmod +x firstrun.sh build.sh build_bootshim.sh baf.sh
+          ./firstrun.sh
+
+      - name: Build boot-uefi.img
+        run: ./build.sh
+
+      - name: Show artifact
+        run: |
+          ls -l boot-uefi.img
+          sha256sum boot-uefi.img
+
+      - name: Upload boot-uefi.img
+        uses: actions/upload-artifact@v4
+        with:
+          name: boot-uefi-img
+          path: boot-uefi.img
+          if-no-files-found: error
+          retention-days: 30
