@@ -1,5 +1,6 @@
 #include <Library/BaseLib.h>
 #include <Library/BaseMemoryLib.h>
+#include <Library/CacheMaintenanceLib.h>
 #include <Library/DebugLib.h>
 #include <Library/DxeServicesTableLib.h>
 #include "Library/FrameBufferBltLib.h"
@@ -216,10 +217,21 @@ SimpleFbDxeInitialize(
   mDisplay.Mode->Mode          = 0;
   mDisplay.Mode->Info->Version = 0;
 
-  mDisplay.Mode->Info->HorizontalResolution = MipiFrameBufferWidth;
+  UINT32 LineLength = FixedPcdGet32(PcdMipiFrameBufferStride);
+
+  //
+  // GRUB 2.12's efi_gop computes its internal pitch as width * 4 and ignores
+  // PixelsPerScanLine.  The panel scanline is padded to 736 px (2944 bytes)
+  // while only 720 px are visible, so reporting 720 makes GRUB write rows
+  // 64 bytes short: the picture drifts 16 px per line and wraps every
+  // 45 lines ("menu split into two parts").  Report the full scanline
+  // (LineLength / 4) so GRUB's pitch matches the hardware exactly; the extra
+  // 16 px live in the OVL padding and are never scanned out.
+  //
+  mDisplay.Mode->Info->HorizontalResolution =
+      (LineLength != 0) ? (LineLength / FB_BYTES_PER_PIXEL) : MipiFrameBufferWidth;
   mDisplay.Mode->Info->VerticalResolution   = MipiFrameBufferHeight;
 
-  UINT32 LineLength = FixedPcdGet32(PcdMipiFrameBufferStride);
   UINT64 MinimumLineLength = (UINT64)MipiFrameBufferWidth * FB_BYTES_PER_PIXEL;
 
   if (LineLength == 0 || (UINT64)LineLength < MinimumLineLength) {
@@ -241,6 +253,15 @@ SimpleFbDxeInitialize(
   mDisplay.Mode->SizeOfInfo      = sizeof(EFI_GRAPHICS_OUTPUT_MODE_INFORMATION);
   mDisplay.Mode->FrameBufferBase = (EFI_PHYSICAL_ADDRESS)MipiFrameBufferAddr;
   mDisplay.Mode->FrameBufferSize = FrameBufferSize;
+
+  //
+  // Wipe whatever LK left in the framebuffer (boot logo, garbage): the DSI
+  // panel keeps scanning this memory until we draw over it, which shows up as
+  // ghost logo artifacts behind the GRUB menu / Windows boot screen.
+  //
+  ZeroMem ((VOID *)(UINTN)mDisplay.Mode->FrameBufferBase, FrameBufferSize);
+  WriteBackInvalidateDataCacheRange (
+    (VOID *)(UINTN)mDisplay.Mode->FrameBufferBase, FrameBufferSize);
 
   // config blt
   Status = FrameBufferBltConfigure(
