@@ -16,10 +16,15 @@ concurrency:
 
 jobs:
   build:
-    # ubuntu-latest is 24.04 with Python 3.12; EDK2 stable202302 BaseTools
-    # still needs Python <= 3.11, so setup-python pins 3.11 for the build.
-    runs-on: ubuntu-latest
+    # 22.04 ships GCC 11/12 (gnu17 default).  ubuntu-latest is 24.04 with
+    # GCC 14, whose C23 default breaks BaseTools (Pccts/dlg/main.c), and with
+    # Python 3.12, while EDK2 stable202302 BaseTools still needs Python <= 3.11.
+    runs-on: ubuntu-22.04
     timeout-minutes: 60
+
+    env:
+      # Belt and braces for the BaseTools C sources if a newer GCC is present.
+      CFLAGS: "-std=gnu17"
 
     steps:
       - name: Checkout
