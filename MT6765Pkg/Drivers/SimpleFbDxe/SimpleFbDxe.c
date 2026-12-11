@@ -20,6 +20,20 @@
 #define FB_BITS_PER_PIXEL (32)
 #define FB_BYTES_PER_PIXEL (FB_BITS_PER_PIXEL / 8)
 
+//
+// Mode reported through GOP.
+//
+// Windows BasicDisplay.sys treats 736x1600 as a non-standard geometry and
+// silently falls back to a small safe mode drawn in the upper part of the
+// panel ("blue rectangle").  720x1280 is a standard 9:16 mode, so it is
+// accepted; the scanline however stays at the real hardware pitch
+// (736 px / 2944 B) so every row lands where DISP_OVL0 expects it.
+// The remaining 320 of the 1600 physical lines are simply never drawn to and
+// stay black.
+//
+#define FB_GOP_WIDTH     720
+#define FB_GOP_HEIGHT    1280
+
 // MT6765 DISP_OVL0 layer-0 pitch reg; BIT28 enables const blend so panel pipeline ignores framebuffers byt3 as a pixel alphachan
 #define MT6765_DISP_OVL0_PITCH0  (0x1400B000U + 0x44U)
 #define MT6765_OVL_CONST_BLEND   (1U << 28)
@@ -220,32 +234,41 @@ SimpleFbDxeInitialize(
   UINT32 LineLength = FixedPcdGet32(PcdMipiFrameBufferStride);
 
   //
-  // GRUB 2.12's efi_gop computes its internal pitch as width * 4 and ignores
-  // PixelsPerScanLine.  The panel scanline is padded to 736 px (2944 bytes)
-  // while only 720 px are visible, so reporting 720 makes GRUB write rows
-  // 64 bytes short: the picture drifts 16 px per line and wraps every
-  // 45 lines ("menu split into two parts").  Report the full scanline
-  // (LineLength / 4) so GRUB's pitch matches the hardware exactly; the extra
-  // 16 px live in the OVL padding and are never scanned out.
+  // 720x1280 is a standard mode for BasicDisplay.sys; PixelsPerScanLine is
+  // kept at the OVL pitch (LineLength / 4 == 736) so the 16 padding pixels of
+  // each row are skipped by the blt engine instead of shifting the picture.
+  // Reporting 720 as the width while writing with a 736 pixel pitch is exactly
+  // what the hardware pipeline needs: the visible 720 columns come from the
+  // left of each scanline, the 16 px padding stays untouched.
   //
-  mDisplay.Mode->Info->HorizontalResolution =
-      (LineLength != 0) ? (LineLength / FB_BYTES_PER_PIXEL) : MipiFrameBufferWidth;
-  mDisplay.Mode->Info->VerticalResolution   = MipiFrameBufferHeight;
+  mDisplay.Mode->Info->HorizontalResolution = FB_GOP_WIDTH;
+  mDisplay.Mode->Info->VerticalResolution   = FB_GOP_HEIGHT;
 
-  UINT64 MinimumLineLength = (UINT64)MipiFrameBufferWidth * FB_BYTES_PER_PIXEL;
+  UINT64 MinimumLineLength = (UINT64)FB_GOP_WIDTH * FB_BYTES_PER_PIXEL;
 
   if (LineLength == 0 || (UINT64)LineLength < MinimumLineLength) {
     DEBUG((EFI_D_ERROR,
            "SimpleFbDxe: Invalid stride %u for width %u\n",
            LineLength,
-           MipiFrameBufferWidth));
+           FB_GOP_WIDTH));
     return EFI_DEVICE_ERROR;
   }
 
+  //
+  // Clear the whole physical panel buffer (stride * panel height), not just
+  // the part covered by the logical mode: the DSI panel scans all 1600 lines
+  // and the 320 lines below 1280 would otherwise keep LK's boot logo.
+  //
   UINTN FrameBufferSize = (UINTN)LineLength * MipiFrameBufferHeight;
 
   mFrameBufferPixelsPerScanLine = LineLength / FB_BYTES_PER_PIXEL;
   mDisplay.Mode->Info->PixelsPerScanLine = mFrameBufferPixelsPerScanLine;
+
+  DEBUG((EFI_D_ERROR,
+         "SimpleFbDxe: GOP %ux%u, pitch %u px (%u bytes), fb %u bytes\n",
+         FB_GOP_WIDTH, FB_GOP_HEIGHT,
+         (UINT32)mFrameBufferPixelsPerScanLine, LineLength,
+         (UINT32)FrameBufferSize));
 
   // platform fb is laid out as BGRA8888 in a memory
   mDisplay.Mode->Info->PixelFormat = PixelBlueGreenRedReserved8BitPerColor;
